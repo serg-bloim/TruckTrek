@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -18,11 +19,15 @@ using UnityEngine;
 namespace TruckTrek;
 
 /// <summary>
-/// While a building inspector is open, draws a line from the building to every truck that has a cargo job
-/// targeting it: trucks coming to load from it (orange) and trucks coming to unload into it (green).
+/// While a building inspector is open and the <see cref="TruckLinksOverlay"/> is shown, draws a line from the
+/// building to every truck that has a cargo job targeting it: trucks coming to load from it (orange) and trucks
+/// coming to unload into it (green).
 /// </summary>
 class BuildingTruckLinks
 {
+    /// <summary>Buildings whose inspector is open right now, used by the overlay to colour their trucks.</summary>
+    public static readonly HashSet<IStaticEntity> InspectedBuildings = new();
+
     private static readonly Color LoadColor = new(1f, 0.55f, 0.1f, 0.75f);
     private static readonly Color UnloadColor = new(0.25f, 0.9f, 0.35f, 0.75f);
     private const float LINE_WIDTH = 0.3f;
@@ -43,12 +48,13 @@ class BuildingTruckLinks
     {
         public MultiLineOverlayRendererHelper Lines;
         public Action<GameTime> OnRender;
+        public IStaticEntity Building;
         public bool Subscribed;
     }
 
     private static readonly ConditionalWeakTable<object, State> states = new();
 
-    private enum Link
+    internal enum Link
     {
         None,
         Load,
@@ -66,14 +72,17 @@ class BuildingTruckLinks
             try
             {
                 // Only buildings. Vehicles have their own trail overlay.
-                if (__instance.Entity is not IStaticEntity) return;
+                if (__instance.Entity is not IStaticEntity building) return;
 
                 var state = states.GetValue(__instance, _ => new State());
                 if (state.Subscribed) return;
                 state.Lines ??= new MultiLineOverlayRendererHelper(__instance.Context.LinesFactory);
+                state.Building = building;
+                InspectedBuildings.Add(building);
                 state.OnRender = _ => Render(__instance, state);
                 __instance.Context.GameLoopEvents.RenderUpdate.AddNonSaveable(__instance, state.OnRender);
                 state.Subscribed = true;
+                TruckLinksOverlay.OnInspectedBuildingsChanged();
             }
             catch (Exception e)
             {
@@ -96,6 +105,9 @@ class BuildingTruckLinks
                 __instance.Context.GameLoopEvents.RenderUpdate.RemoveNonSaveable(__instance, state.OnRender);
                 state.Lines.ClearLines();
                 state.Subscribed = false;
+                if (state.Building != null) InspectedBuildings.Remove(state.Building);
+                state.Building = null;
+                TruckLinksOverlay.OnInspectedBuildingsChanged();
             }
             catch (Exception e)
             {
@@ -109,6 +121,7 @@ class BuildingTruckLinks
         try
         {
             state.Lines.ClearLines();
+            if (!TruckLinksOverlay.IsShown) return;
             if (inspector.Entity is not IStaticEntity building || building.IsDestroyed) return;
 
             var buildingPos = building.Position3f;
@@ -127,7 +140,7 @@ class BuildingTruckLinks
     }
 
     /// <summary>Whether any job queued on the truck loads from or unloads into the building.</summary>
-    private static Link FindLink(Truck truck, IStaticEntity building)
+    internal static Link FindLink(Truck truck, IStaticEntity building)
     {
         var jobs = getJobs(truck);
         if (jobs == null) return Link.None;
