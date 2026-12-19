@@ -1,9 +1,9 @@
 ﻿{
 	"id": "TruckTrek",
 	"display_name": "Truck Trek",
-	"version": "0.1.1s",
+	"version": "0.2.0",
 	"primary_dlls": ["0Harmony.dll", "TruckTrek.dll" ],
-	"min_game_version": "0.8.5",
+	"min_game_version": "0.8.8d",
 	"non_locking_dll_load": true,
 	"can_add_to_saved_game": true,
 	"can_remove_from_saved_game": true
