@@ -90,6 +90,9 @@ class Patches
                     var multiLineOverlayRendererHelper = heap.GetValue(__instance, _ => new MultiLineOverlayRendererHelper(__instance.Context.LinesFactory)) as MultiLineOverlayRendererHelper;
                     var vehicleStops = heap.GetValue(vehicle, _ => new Queue<VehicleStop>()) as Queue<VehicleStop>;
                     multiLineOverlayRendererHelper.ClearLines();
+                    // The trail is part of the "Truck links" overlay. The stop history keeps being recorded
+                    // meanwhile, so the trail is already there when the overlay is switched on.
+                    if (!TruckLinksOverlay.IsShown) return;
                     var baseColorFrom = Color.yellow.KeepAllButAlpha(0.05f);
                     var baseColorTo = Color.darkOrange.KeepAllButAlpha(0.6f);
                     var i = 0;
